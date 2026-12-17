@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
@@ -14,20 +14,34 @@ export default function ClienteForm() {
   const [c, setC] = useState<Partial<Cliente>>(VAZIO);
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
+  const ultimoCep = useRef("");
 
   useEffect(() => {
-    if (id) supabase.from("cliente").select("*").eq("id", id).single().then(({ data }) => data && setC(data));
+    if (id) supabase.from("cliente").select("*").eq("id", id).single().then(({ data }) => {
+      if (!data) return;
+      ultimoCep.current = (data.cep ?? "").replace(/\D/g, ""); // não sobrescreve o endereço salvo ao abrir
+      setC(data);
+    });
   }, [id]);
 
   const set = (k: keyof Cliente) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setC({ ...c, [k]: e.target.value });
 
-  async function buscarCep() {
-    const cep = (c.cep ?? "").replace(/\D/g, "");
-    if (cep.length !== 8) return;
+  // Busca o endereço assim que o CEP tem 8 dígitos (digitado, colado ou preenchido pelo navegador).
+  const cepDigitos = (c.cep ?? "").replace(/\D/g, "");
+  useEffect(() => {
+    if (cepDigitos.length !== 8) { ultimoCep.current = ""; return; }
+    if (cepDigitos === ultimoCep.current) return;
+    ultimoCep.current = cepDigitos;
+    buscarCep(cepDigitos);
+  }, [cepDigitos]);
+
+  async function buscarCep(cep: string) {
     try {
       const r = await fetch(`https://viacep.com.br/ws/${cep}/json/`).then((x) => x.json());
-      if (!r.erro) setC((v) => ({ ...v, logradouro: r.logradouro || v.logradouro, bairro: r.bairro || v.bairro, cidade: r.localidade, uf: r.uf }));
+      if (r.erro) return;
+      // CEP novo substitui o endereço anterior (cidades de CEP único vêm sem rua e bairro).
+      setC((v) => ({ ...v, logradouro: r.logradouro ?? "", bairro: r.bairro ?? "", cidade: r.localidade, uf: r.uf, complemento: v.complemento }));
     } catch { /* sem internet: segue manual */ }
   }
 
@@ -57,7 +71,7 @@ export default function ClienteForm() {
           <label>Telefone<input value={c.telefone ?? ""} onChange={set("telefone")} /></label>
           <label>WhatsApp<input value={c.whatsapp ?? ""} onChange={set("whatsapp")} placeholder="(83) 9 9999-9999" /></label>
           <label className="larga">E-mail<input type="email" value={c.email ?? ""} onChange={set("email")} /></label>
-          <label>CEP<input value={c.cep ?? ""} onChange={set("cep")} onBlur={buscarCep} /></label>
+          <label>CEP<input value={c.cep ?? ""} onChange={set("cep")} placeholder="00000-000" /></label>
           <label className="larga">Logradouro<input value={c.logradouro ?? ""} onChange={set("logradouro")} /></label>
           <label>Número<input value={c.numero ?? ""} onChange={set("numero")} /></label>
           <label>Complemento<input value={c.complemento ?? ""} onChange={set("complemento")} /></label>
