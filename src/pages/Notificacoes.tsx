@@ -26,6 +26,8 @@ export default function Notificacoes() {
   const [alvos, setAlvos] = useState<Alvo[]>([]);
   const [hist, setHist] = useState<Hist[]>([]);
   const [cartas, setCartas] = useState<Alvo[] | null>(null);
+  const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
+  const [ultimo, setUltimo] = useState<Record<string, { em: string; canal: string }>>({});
 
   const carregar = useCallback(async () => {
     const hoje = hojeISO();
@@ -42,6 +44,14 @@ export default function Notificacoes() {
         endereco: [c.logradouro, c.numero, c.bairro, c.cidade && `${c.cidade}/${c.uf}`, c.cep].filter(Boolean).join(", "),
         vencimento: p.vencimento, valor: p.valor, negociacao: p.negociacao.numero, parcela: p.numero, linha: b?.linha_digitavel ?? null };
     }));
+    setMarcadas(new Set());
+    const ids = (data ?? []).map((p) => p.id);
+    if (ids.length) {
+      const { data: u } = await supabase.from("notificacao").select("parcela_id, canal, enviada_em, criado_em").in("parcela_id", ids).order("criado_em", { ascending: false });
+      const m: Record<string, { em: string; canal: string }> = {};
+      (u ?? []).forEach((n) => { if (n.parcela_id && !m[n.parcela_id]) m[n.parcela_id] = { em: n.enviada_em ?? n.criado_em, canal: n.canal }; });
+      setUltimo(m);
+    } else setUltimo({});
     const { data: h } = await supabase.from("notificacao").select("*, cliente(nome)").order("criado_em", { ascending: false }).limit(50);
     setHist((h ?? []) as Hist[]);
   }, [tipo, dias]);
@@ -67,8 +77,9 @@ export default function Notificacoes() {
     await registrar(a, "email"); carregar();
   }
   async function imprimirCartas() {
-    for (const a of alvos) await registrar(a, "impresso");
-    setCartas(alvos); setTimeout(() => { window.print(); setCartas(null); carregar(); }, 400);
+    const lista = marcadas.size ? alvos.filter((a) => marcadas.has(a.parcela_id)) : alvos;
+    for (const a of lista) await registrar(a, "impresso");
+    setCartas(lista); setTimeout(() => { window.print(); setCartas(null); carregar(); }, 400);
   }
 
   if (cartas) return (
@@ -93,11 +104,16 @@ export default function Notificacoes() {
         </div>
       </div>
       <div className="card">
-        <div className="topo"><h2>{alvos.length} parcela(s)</h2>{podeEditar && alvos.length > 0 && <button onClick={imprimirCartas}>Imprimir cartas de todos</button>}</div>
+        <div className="topo"><h2>{alvos.length} parcela(s)</h2>{podeEditar && alvos.length > 0 &&
+          <button onClick={imprimirCartas}>{marcadas.size ? `Imprimir cartas das marcadas (${marcadas.size})` : "Imprimir cartas de todos"}</button>}</div>
+        <p className="aviso">A lista é sempre atualizada pela situação das parcelas: pode enviar quantas vezes precisar. Marque os clientes para enviar só para alguns; a coluna "Último aviso" mostra quando cada um foi notificado.</p>
         {alvos.length === 0 ? <p className="vazio">Nenhuma parcela nesta condição.</p> : (
-          <table><thead><tr><th>Cliente</th><th>Neg./parc.</th><th>Vencimento</th><th className="num">Valor</th><th>Enviar</th></tr></thead>
+          <table><thead><tr><th><input type="checkbox" checked={marcadas.size === alvos.length} onChange={(e) => setMarcadas(e.target.checked ? new Set(alvos.map((a) => a.parcela_id)) : new Set())} /></th>
+            <th>Cliente</th><th>Neg./parc.</th><th>Vencimento</th><th className="num">Valor</th><th>Último aviso</th><th>Enviar</th></tr></thead>
             <tbody>{alvos.map((a) => (
-              <tr key={a.parcela_id}><td>{a.nome}</td><td>{a.negociacao}/{a.parcela}</td><td>{dataBR(a.vencimento)}</td><td className="num">{brl(a.valor)}</td>
+              <tr key={a.parcela_id}><td><input type="checkbox" checked={marcadas.has(a.parcela_id)} onChange={(e) => { const n = new Set(marcadas); if (e.target.checked) n.add(a.parcela_id); else n.delete(a.parcela_id); setMarcadas(n); }} /></td>
+                <td>{a.nome}</td><td>{a.negociacao}/{a.parcela}</td><td>{dataBR(a.vencimento)}</td><td className="num">{brl(a.valor)}</td>
+                <td><small>{ultimo[a.parcela_id] ? `${dataHoraBR(ultimo[a.parcela_id].em)} (${ultimo[a.parcela_id].canal})` : "nunca"}</small></td>
                 <td className="grupo">{podeEditar && <>
                   <button className="link" disabled={!(a.whatsapp || a.telefone)} onClick={() => whats(a)}>WhatsApp</button>
                   <button className="link" disabled={!a.email} onClick={() => email(a)}>E-mail</button></>}</td></tr>
