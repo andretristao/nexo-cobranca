@@ -6,6 +6,15 @@ import { baixarArquivo, brl, dataBR, dataHoraBR, erroMsg } from "../lib/format";
 import { gerarRemessa } from "../lib/emissao";
 import { STATUS_BOLETO, type Boleto } from "../lib/tipos";
 
+const ABAS: [string, string, string][] = [
+  ["gerado", "Aguardando remessa", "Boletos gerados no sistema que ainda não foram para o banco. Clique em \"Gerar arquivo de remessa\" para enviá-los."],
+  ["enviado", "Em remessa", "Boletos que já estão num arquivo de remessa (.REM) e aguardam a confirmação do banco, que chega no arquivo de retorno."],
+  ["registrado", "Registrados", "O retorno do banco confirmou o registro. O boleto já pode ser pago em qualquer banco."],
+  ["rejeitado", "Rejeitados", "O banco recusou o registro. A coluna \"Última ocorrência\" mostra o motivo: corrija o cadastro e gere de novo."],
+  ["pago", "Pagos", "O retorno do banco informou o pagamento e o sistema deu baixa automática na parcela."],
+  ["", "Todos", "Todos os boletos, inclusive cancelados e baixados manualmente."],
+];
+
 interface Remessa { id: string; sequencial: number; nome_arquivo: string; qtd_titulos: number; valor_total: number; gerado_em: string }
 
 export default function Boletos() {
@@ -16,12 +25,17 @@ export default function Boletos() {
   const [rems, setRems] = useState<Remessa[]>([]);
   const [teste, setTeste] = useState(false);
   const [msg, setMsg] = useState("");
+  const [contagem, setContagem] = useState<Record<string, number>>({});
 
   const carregar = useCallback(async () => {
     let q = supabase.from("boleto").select("*, parcela(numero, negociacao(id, numero, cliente(nome)))").order("vencimento").limit(500);
     if (status) q = q.eq("status", status);
     const { data } = await q;
     setBols((data ?? []) as typeof bols);
+    const { data: st } = await supabase.from("boleto").select("status").limit(20000);
+    const cont: Record<string, number> = { "": (st ?? []).length };
+    (st ?? []).forEach((b: { status: string }) => { cont[b.status] = (cont[b.status] ?? 0) + 1; });
+    setContagem(cont);
     const { data: r } = await supabase.from("remessa").select("id, sequencial, nome_arquivo, qtd_titulos, valor_total, gerado_em").order("gerado_em", { ascending: false }).limit(30);
     setRems((r ?? []) as Remessa[]);
   }, [status]);
@@ -56,12 +70,13 @@ export default function Boletos() {
       {podeEditar && <label className="check"><input type="checkbox" checked={teste} onChange={(e) => setTeste(e.target.checked)} /> Remessa de teste (homologação no banco)</label>}
       {msg && <div className="faixa">{msg}</div>}
       <div className="filtros">
-        {[["gerado", "Aguardando remessa"], ["enviado", "Em remessa"], ["registrado", "Registrados"], ["rejeitado", "Rejeitados"], ["pago", "Pagos"], ["", "Todos"]].map(([v, l]) => (
-          <button key={v} className={status === v ? "ativo" : ""} onClick={() => setStatus(v)}>{l}</button>
+        {ABAS.map(([v, l]) => (
+          <button key={v} className={status === v ? "ativo" : ""} onClick={() => setStatus(v)}>{l} ({contagem[v] ?? 0})</button>
         ))}
       </div>
+      <p className="aviso">{ABAS.find(([v]) => v === status)?.[2]}</p>
       <div className="card">
-        {bols.length === 0 ? <p className="vazio">Nenhum boleto nesta situação.</p> : (
+        {bols.length === 0 ? <p className="vazio">Nenhum boleto nesta situação no momento.</p> : (
           <table><thead><tr><th>Nosso número</th><th>Cliente</th><th>Neg./parc.</th><th>Vencimento</th><th className="num">Valor</th><th>Situação</th><th>Última ocorrência</th></tr></thead>
             <tbody>{bols.map((b) => (
               <tr key={b.id}><td><code className="mini">{b.nosso_numero}</code></td><td>{b.parcela?.negociacao?.cliente?.nome}</td>
