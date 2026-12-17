@@ -16,7 +16,7 @@ export default function Login() {
         const { error } = await supabase.auth.signInWithPassword({ email, password: senha });
         if (error) throw error;
       } else if (modo === "cadastrar") {
-        const { error } = await supabase.auth.signUp({ email, password: senha });
+        const { error } = await supabase.auth.signUp({ email, password: senha, options: { data: { app: "nexo-cobranca" }, emailRedirectTo: window.location.origin } });
         if (error) throw error;
         setMsg("Cadastro criado. Confirme o e-mail, se solicitado, e peça ao administrador para liberar seu acesso.");
       } else {

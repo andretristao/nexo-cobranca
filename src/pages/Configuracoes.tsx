@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
 import { baixarCSV, dataHoraBR, erroMsg } from "../lib/format";
@@ -9,7 +10,8 @@ type Aba = "convenio" | "usuarios" | "log" | "exportar";
 export default function Configuracoes() {
   const { usuario } = useAuth();
   const admin = usuario?.perfil === "admin";
-  const [aba, setAba] = useState<Aba>("convenio");
+  const [params] = useSearchParams();
+  const [aba, setAba] = useState<Aba>(params.get("aba") === "usuarios" ? "usuarios" : "convenio");
   return (
     <>
       <h1>Configurações</h1>
@@ -69,8 +71,10 @@ function Usuarios() {
   const [lista, setLista] = useState<Usuario[]>([]);
   const [email, setEmail] = useState(""); const [nome, setNome] = useState(""); const [perfil, setPerfil] = useState("operador");
   const [msg, setMsg] = useState("");
+  const [pendentes, setPendentes] = useState<Pendente[]>([]);
   const carregar = useCallback(async () => {
     const { data } = await supabase.from("usuario").select("*").order("nome"); setLista((data ?? []) as Usuario[]);
+    const p = await supabase.rpc("solicitacoes_pendentes"); setPendentes((p.data ?? []) as Pendente[]);
   }, []);
   useEffect(() => { carregar(); }, [carregar]);
 
@@ -85,12 +89,23 @@ function Usuarios() {
   }
   return (
     <>
+      {pendentes.length > 0 && (
+        <div className="card">
+          <h2>Solicitações de acesso pendentes ({pendentes.length})</h2>
+          <p>Estas pessoas criaram login e aguardam liberação. Clique em "Liberar", confira o nome e o perfil e confirme no formulário abaixo.</p>
+          <table><thead><tr><th>E-mail</th><th>Solicitado em</th><th>E-mail confirmado</th><th /></tr></thead>
+            <tbody>{pendentes.map((p) => (
+              <tr key={p.id}><td>{p.email}</td><td>{dataHoraBR(p.criado_em)}</td><td>{p.email_confirmado ? "Sim" : "Ainda não"}</td>
+                <td><button type="button" onClick={() => { setEmail(p.email); setNome(""); setMsg("Informe o nome, escolha o perfil e clique em Liberar."); document.getElementById("nome-liberar")?.focus(); }}>Liberar</button></td></tr>
+            ))}</tbody></table>
+        </div>
+      )}
       <form className="card form" onSubmit={vincular}>
         <h2>Liberar acesso</h2>
         <p>A pessoa cria o login na tela inicial ("Criar login"). Depois, informe o e-mail dela aqui e escolha o perfil.</p>
         <div className="grade">
           <label className="larga">E-mail<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-          <label className="larga">Nome<input required value={nome} onChange={(e) => setNome(e.target.value)} /></label>
+          <label className="larga">Nome<input id="nome-liberar" required value={nome} onChange={(e) => setNome(e.target.value)} /></label>
           <label>Perfil<select value={perfil} onChange={(e) => setPerfil(e.target.value)}>
             <option value="admin">Administrador</option><option value="operador">Operador</option><option value="consulta">Consulta</option></select></label>
         </div>
@@ -111,6 +126,7 @@ function Usuarios() {
   );
 }
 
+interface Pendente { id: string; email: string; criado_em: string; email_confirmado: boolean }
 interface LogL { id: number; usuario_id: string | null; tabela: string; operacao: string; registro_id: string; em: string }
 function Log() {
   const [linhas, setLinhas] = useState<LogL[]>([]);

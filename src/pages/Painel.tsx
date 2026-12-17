@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { brl, dataBR, hojeISO } from "../lib/format";
+import { useAuth } from "../lib/auth";
 
 interface Resumo {
   clientes: number; negociacoesAtivas: number; saldoAberto: number; vencido: number;
@@ -11,6 +12,12 @@ interface Resumo {
 
 export default function Painel() {
   const [r, setR] = useState<Resumo | null>(null);
+  const { usuario } = useAuth();
+  const [pendentes, setPendentes] = useState(0);
+  useEffect(() => {
+    if (usuario?.perfil !== "admin") return;
+    supabase.rpc("solicitacoes_pendentes").then(({ data }) => setPendentes((data ?? []).length));
+  }, [usuario?.perfil]);
 
   useEffect(() => {
     (async () => {
@@ -53,6 +60,9 @@ export default function Painel() {
         <div className="kpi alerta"><span>Vencido ({r.inadimplentes} clientes)</span><b>{brl(r.vencido)}</b></div>
         <div className="kpi ok"><span>Recebido no mês</span><b>{brl(r.recebidoMes)}</b></div>
       </div>
+      {pendentes > 0 && (
+        <div className="faixa">{pendentes} pessoa(s) pediram acesso ao sistema. <Link to="/configuracoes?aba=usuarios">Ver solicitações</Link></div>
+      )}
       {r.boletosSemRemessa > 0 && (
         <div className="faixa">Há {r.boletosSemRemessa} boleto(s) gerado(s) que ainda não foram para o banco. <Link to="/boletos">Gerar remessa</Link></div>
       )}
