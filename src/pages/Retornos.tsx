@@ -49,14 +49,21 @@ export default function Retornos() {
   async function simular() {
     const conv = await convenioAtivo();
     if (!conv) { setMsg("Cadastre o convênio em Configurações."); return; }
-    const { data } = await supabase.from("boleto").select("*").in("status", ["enviado", "registrado"]).order("vencimento").limit(20);
-    if (!data?.length) { setMsg("Não há boletos em remessa para simular pagamento."); return; }
-    const conteudo = simularRetorno240(convenioParaCnab(conv), data.map((b) => ({
-      nossoNumero: b.nosso_numero, seuNumero: b.seu_numero ?? "", usoEmpresa: b.id.replace(/-/g, "").slice(0, 25),
-      vencimento: b.vencimento, valor: Number(b.valor), pagoEm: hojeISO(),
-    })), 1);
+    const { data } = await supabase.from("boleto").select("*").in("status", ["enviado", "registrado"]).order("vencimento").limit(60);
+    if (!data?.length) { setMsg("Não há boletos em remessa para simular o retorno."); return; }
+    // Simulação realista: os 3 primeiros vencimentos são pagos (06); os demais em remessa
+    // são confirmados pelo banco (02); o último em remessa é rejeitado (03), para mostrar a ocorrência.
+    const enviados = data.filter((b) => b.status === "enviado");
+    const rejeitar = enviados.length >= 3 ? enviados[enviados.length - 1].id : null;
+    const itens = data.map((b, i) => {
+      const oc = b.id === rejeitar ? "03" : i < 3 ? "06" : b.status === "enviado" ? "02" : null;
+      return oc && { nossoNumero: b.nosso_numero, seuNumero: b.seu_numero ?? "", usoEmpresa: b.id.replace(/-/g, "").slice(0, 25),
+        vencimento: b.vencimento, valor: Number(b.valor), pagoEm: hojeISO(), ocorrencia: oc };
+    }).filter(Boolean) as Parameters<typeof simularRetorno240>[1];
+    const conteudo = simularRetorno240(convenioParaCnab(conv), itens, 1);
     baixarArquivo(`SIMULACAO_RETORNO_${hojeISO()}.RET`, conteudo);
-    setMsg("Arquivo de retorno SIMULADO baixado (todos os boletos em remessa como pagos). Use só para treinamento e demonstração.");
+    const n = (o: string) => itens.filter((x) => x.ocorrencia === o).length;
+    setMsg(`Arquivo de retorno SIMULADO baixado: ${n("06")} pago(s), ${n("02")} registrado(s) e ${n("03")} rejeitado(s). Use só para treinamento e demonstração.`);
   }
 
   async function abrir(id: string) {
