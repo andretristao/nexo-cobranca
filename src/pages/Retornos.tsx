@@ -6,7 +6,7 @@ import { lerRetorno240, simularRetorno240, OCORRENCIAS_LIQUIDACAO, type ItemReto
 import { convenioAtivo, convenioParaCnab } from "../lib/emissao";
 
 interface Ret { id: string; nome_arquivo: string; qtd_registros: number; qtd_liquidados: number; valor_liquidado: number; processado_em: string }
-interface RetItem { id: string; nosso_numero: string; codigo_ocorrencia: string; descricao_ocorrencia: string; valor_pago: number | null; data_pagamento: string | null; aplicado: boolean; mensagem: string }
+interface RetItem { boleto?: { parcela?: { numero: number; negociacao?: { numero: number; cliente?: { nome: string } | null } | null } | null } | null; id: string; nosso_numero: string; codigo_ocorrencia: string; descricao_ocorrencia: string; valor_pago: number | null; data_pagamento: string | null; aplicado: boolean; mensagem: string }
 
 export default function Retornos() {
   const { podeEditar, usuario } = useAuth();
@@ -68,7 +68,7 @@ export default function Retornos() {
 
   async function abrir(id: string) {
     if (aberto === id) { setAberto(null); return; }
-    const { data } = await supabase.from("retorno_item").select("*").eq("retorno_id", id);
+    const { data } = await supabase.from("retorno_item").select("*, boleto(parcela(numero, negociacao(numero, cliente(nome))))").eq("retorno_id", id);
     setDetalhe((data ?? []) as RetItem[]); setAberto(id);
   }
 
@@ -105,7 +105,7 @@ export default function Retornos() {
                 <td className="num">{brl(r.valor_liquidado)}</td><td><button className="link" onClick={() => abrir(r.id)}>{aberto === r.id ? "Fechar" : "Detalhes"}</button></td></tr>
               {aberto === r.id && <tr key={r.id + "d"}><td colSpan={6}>
                 <table className="interna"><tbody>{detalhe.map((d) => (
-                  <tr key={d.id}><td><code className="mini">{d.nosso_numero}</code></td><td>{d.codigo_ocorrencia} · {d.descricao_ocorrencia}</td>
+                  <tr key={d.id}><td>{d.boleto?.parcela?.negociacao?.cliente?.nome ?? "—"}<br /><small>{d.boleto?.parcela ? `Negociação ${d.boleto.parcela.negociacao?.numero ?? ""} · parcela ${d.boleto.parcela.numero}` : ""}</small></td><td><code className="mini">{d.nosso_numero}</code></td><td>{d.codigo_ocorrencia} · {d.descricao_ocorrencia}</td>
                     <td className="num">{d.valor_pago ? brl(d.valor_pago) : ""}</td><td className={d.aplicado ? "" : "vermelho"}>{d.mensagem}</td></tr>
                 ))}</tbody></table></td></tr>}
             </Fragment>))}</tbody></table>
