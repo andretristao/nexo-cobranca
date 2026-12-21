@@ -45,6 +45,11 @@ function Layout() {
         <div className="marca">NEXO <b>Cobrança</b></div>
         <div className="entidade">{entidade?.nome}<br /><small>{entidade?.programa}</small></div>
         <nav>{MENU.map(([to, label]) => <NavLink key={to} to={to} end={to === "/"}>{label}</NavLink>)}</nav>
+        <div className="suporte">
+          <b>Suporte</b>
+          <span>Urgente: <a href="https://wa.me/5562984313905" target="_blank" rel="noreferrer">WhatsApp (62) 98431-3905</a></span>
+          <span>Normal: <a href="mailto:projetos@nexoprojetosdesign.com.br">projetos@nexoprojetosdesign.com.br</a></span>
+        </div>
         <div className="usuario">
           {usuario.nome}<br /><small>{usuario.perfil}</small><br />
           <button className="link" onClick={() => supabase.auth.signOut()}>Sair</button>

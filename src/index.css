@@ -97,3 +97,7 @@ code.mini { font-size: 11px; }
 .previa-tabela { max-height: 320px; overflow: auto; }
 .previa-tabela thead th { position: sticky; top: 0; background: #fff; }
 .previa-tabela tfoot td { position: sticky; bottom: 0; background: #fff; }
+
+.suporte { font-size: 11px; line-height: 1.5; color: #95a2bd; border: 1px solid #263252; border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+.suporte b { color: #cfd6e4; font-size: 12px; }
+.suporte a { color: #7ea2ff; word-break: break-all; }
