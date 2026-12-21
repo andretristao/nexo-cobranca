@@ -83,6 +83,12 @@ function Usuarios() {
     const { error } = await supabase.rpc("vincular_usuario", { p_email: email, p_nome: nome, p_perfil: perfil });
     if (error) setMsg(erroMsg(error)); else { setMsg("Acesso liberado."); setEmail(""); setNome(""); carregar(); }
   }
+  async function recusar(p: Pendente) {
+    if (!window.confirm(`Recusar a solicitação de ${p.email}? O login dessa pessoa será apagado.`)) return;
+    setMsg("");
+    const { error } = await supabase.rpc("recusar_solicitacao", { p_id: p.id });
+    if (error) setMsg(erroMsg(error)); else { setMsg("Solicitação recusada."); carregar(); }
+  }
   async function alterar(u: Usuario, campos: Partial<Usuario>) {
     const { error } = await supabase.from("usuario").update(campos).eq("id", u.id);
     if (error) setMsg(erroMsg(error)); carregar();
@@ -92,11 +98,12 @@ function Usuarios() {
       {pendentes.length > 0 && (
         <div className="card">
           <h2>Solicitações de acesso pendentes ({pendentes.length})</h2>
-          <p>Estas pessoas criaram login e aguardam liberação. Clique em "Liberar", confira o nome e o perfil e confirme no formulário abaixo.</p>
+          <p>Estas pessoas criaram login e aguardam liberação. Clique em "Liberar", confira o nome e o perfil e confirme no formulário abaixo, ou em "Recusar" para apagar o login.</p>
           <table><thead><tr><th>E-mail</th><th>Solicitado em</th><th>E-mail confirmado</th><th /></tr></thead>
             <tbody>{pendentes.map((p) => (
               <tr key={p.id}><td>{p.email}</td><td>{dataHoraBR(p.criado_em)}</td><td>{p.email_confirmado ? "Sim" : "Ainda não"}</td>
-                <td><button type="button" onClick={() => { setEmail(p.email); setNome(""); setMsg("Informe o nome, escolha o perfil e clique em Liberar."); document.getElementById("nome-liberar")?.focus(); }}>Liberar</button></td></tr>
+                <td><button type="button" onClick={() => { setEmail(p.email); setNome(""); setMsg("Informe o nome, escolha o perfil e clique em Liberar."); document.getElementById("nome-liberar")?.focus(); }}>Liberar</button>{" "}
+                  <button type="button" className="perigo" onClick={() => recusar(p)}>Recusar</button></td></tr>
             ))}</tbody></table>
         </div>
       )}
