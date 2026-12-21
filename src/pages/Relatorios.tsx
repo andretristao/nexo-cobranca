@@ -32,15 +32,15 @@ export default function Relatorios() {
         setCols([["data_pagamento", "Pago em", "data"], ["nome", "Cliente", ""], ["documento", "CPF/CNPJ", "doc"], ["negociacao", "Negociação", ""], ["parcela", "Parcela", ""], ["nosso_numero", "Nosso número", ""], ["forma_baixa", "Baixa", ""], ["valor_pago", "Valor pago", "moeda"]]);
         setLinhas((data ?? []) as Linha[]);
       } else {
-        const { data } = await supabase.from("parcela").select("numero, vencimento, valor, status, valor_pago, data_pagamento, negociacao(numero, cliente(nome, documento))").order("vencimento").limit(5000);
+        const { data } = await supabase.from("parcela").select("numero, vencimento, valor, status, valor_pago, data_pagamento, negociacao(numero, qtd_parcelas, cliente(nome, documento))").order("vencimento").limit(5000);
         const hoje = hojeISO();
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const l = ((data ?? []) as any[]).map((p) => ({
-          nome: p.negociacao.cliente.nome, documento: p.negociacao.cliente.documento, negociacao: p.negociacao.numero, parcela: p.numero,
+          nome: p.negociacao.cliente.nome, documento: p.negociacao.cliente.documento, negociacao: p.negociacao.numero, parcela: `${p.numero}/${p.negociacao.qtd_parcelas}`, ordem: p.numero,
           vencimento: p.vencimento, valor: p.valor, situacao: p.status === "aberta" && p.vencimento < hoje ? "atrasada" : p.status,
           valor_pago: p.valor_pago, data_pagamento: p.data_pagamento,
-        })).sort((a, b) => a.nome.localeCompare(b.nome) || a.negociacao - b.negociacao || a.parcela - b.parcela);
-        setCols([["nome", "Cliente", ""], ["documento", "CPF/CNPJ", "doc"], ["negociacao", "Neg.", ""], ["parcela", "Parc.", ""], ["vencimento", "Vencimento", "data"], ["valor", "Valor", "moeda"], ["situacao", "Situação", ""], ["valor_pago", "Pago", "moeda"], ["data_pagamento", "Pago em", "data"]]);
+        })).sort((a, b) => a.nome.localeCompare(b.nome) || a.negociacao - b.negociacao || a.ordem - b.ordem);
+        setCols([["nome", "Cliente", ""], ["documento", "CPF/CNPJ", "doc"], ["negociacao", "Negociação nº", ""], ["parcela", "Parcela", ""], ["vencimento", "Vencimento", "data"], ["valor", "Valor", "moeda"], ["situacao", "Situação", ""], ["valor_pago", "Pago", "moeda"], ["data_pagamento", "Pago em", "data"]]);
         setLinhas(l);
       }
     })();
