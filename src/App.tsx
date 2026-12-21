@@ -14,6 +14,7 @@ import BoletoImpressao from "./pages/BoletoImpressao";
 import Retornos from "./pages/Retornos";
 import Notificacoes from "./pages/Notificacoes";
 import Relatorios from "./pages/Relatorios";
+import Suporte from "./pages/Suporte";
 import Configuracoes from "./pages/Configuracoes";
 
 const MENU = [
@@ -47,8 +48,8 @@ function Layout() {
         <nav>{MENU.map(([to, label]) => <NavLink key={to} to={to} end={to === "/"}>{label}</NavLink>)}</nav>
         <div className="suporte">
           <b>Suporte</b>
-          <span>Urgente: <a href="https://wa.me/5562984313905" target="_blank" rel="noreferrer">WhatsApp (62) 98431-3905</a></span>
-          <span>Normal: <a href="mailto:projetos@nexoprojetosdesign.com.br">projetos@nexoprojetosdesign.com.br</a></span>
+          <span>Urgente: <a href="https://wa.me/5562984313905?text=Chamado%20URGENTE%20NEXO%20Cobran%C3%A7a%20-%20digite%20sua%20ocorr%C3%AAncia%3A%20" target="_blank" rel="noreferrer">WhatsApp (62) 98431-3905</a></span>
+          <span>Normal: <NavLink to="/suporte">Abrir chamado</NavLink></span>
         </div>
         <div className="usuario">
           {usuario.nome}<br /><small>{usuario.perfil}</small><br />
@@ -69,6 +70,7 @@ function Layout() {
           <Route path="/retornos" element={<Retornos />} />
           <Route path="/notificacoes" element={<Notificacoes />} />
           <Route path="/relatorios" element={<Relatorios />} />
+          <Route path="/suporte" element={<Suporte />} />
           <Route path="/configuracoes" element={<Configuracoes />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
