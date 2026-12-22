@@ -24,6 +24,9 @@ export default function Notificacoes() {
   const [dias, setDias] = useState(5);
   const [texto, setTexto] = useState(MODELOS.atraso.texto);
   const [alvos, setAlvos] = useState<Alvo[]>([]);
+  const [busca, setBusca] = useState("");
+  const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const vis = alvos.filter((a) => !busca.trim() || norm(a.nome).includes(norm(busca)) || (a.email ?? "").toLowerCase().includes(busca.trim().toLowerCase()));
   const [hist, setHist] = useState<Hist[]>([]);
   const [cartas, setCartas] = useState<Alvo[] | null>(null);
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
@@ -77,7 +80,7 @@ export default function Notificacoes() {
     await registrar(a, "email"); carregar();
   }
   async function imprimirCartas() {
-    const lista = marcadas.size ? alvos.filter((a) => marcadas.has(a.parcela_id)) : alvos;
+    const lista = marcadas.size ? vis.filter((a) => marcadas.has(a.parcela_id)) : vis;
     for (const a of lista) await registrar(a, "impresso");
     setCartas(lista); setTimeout(() => { window.print(); setCartas(null); carregar(); }, 400);
   }
@@ -98,19 +101,20 @@ export default function Notificacoes() {
         <div className="grade">
           <label>Tipo<select value={tipo} onChange={(e) => { const t = e.target.value as typeof tipo; setTipo(t); setTexto(MODELOS[t].texto); }}>
             <option value="atraso">Parcelas em atraso</option><option value="lembrete_vencimento">Lembrete: vencem nos próximos dias</option></select></label>
+          <label>Buscar cliente<input placeholder="nome ou e-mail" value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
           {tipo === "lembrete_vencimento" && <label>Próximos (dias)<input type="number" min={1} max={60} value={dias} onChange={(e) => setDias(Number(e.target.value))} /></label>}
           <label className="inteira">Mensagem (variáveis: {"{nome} {parcela} {negociacao} {programa} {vencimento} {valor} {linha}"})
             <textarea rows={4} value={texto} onChange={(e) => setTexto(e.target.value)} /></label>
         </div>
       </div>
       <div className="card">
-        <div className="topo"><h2>{alvos.length} parcela(s)</h2>{podeEditar && alvos.length > 0 &&
+        <div className="topo"><h2>{vis.length} parcela(s)</h2>{podeEditar && vis.length > 0 &&
           <button onClick={imprimirCartas}>{marcadas.size ? `Imprimir cartas das marcadas (${marcadas.size})` : "Imprimir cartas de todos"}</button>}</div>
         <p className="aviso">A lista é sempre atualizada pela situação das parcelas: pode enviar quantas vezes precisar. Marque os clientes para enviar só para alguns; a coluna "Último aviso" mostra quando cada um foi notificado.</p>
-        {alvos.length === 0 ? <p className="vazio">Nenhuma parcela nesta condição.</p> : (
-          <table><thead><tr><th><input type="checkbox" checked={marcadas.size === alvos.length} onChange={(e) => setMarcadas(e.target.checked ? new Set(alvos.map((a) => a.parcela_id)) : new Set())} /></th>
+        {vis.length === 0 ? <p className="vazio">Nenhuma parcela encontrada para este filtro.</p> : (
+          <table><thead><tr><th><input type="checkbox" checked={marcadas.size === vis.length} onChange={(e) => setMarcadas(e.target.checked ? new Set(vis.map((a) => a.parcela_id)) : new Set())} /></th>
             <th>Cliente</th><th>Neg./parc.</th><th>Vencimento</th><th className="num">Valor</th><th>Último aviso</th><th>Enviar</th></tr></thead>
-            <tbody>{alvos.map((a) => (
+            <tbody>{vis.map((a) => (
               <tr key={a.parcela_id}><td><input type="checkbox" checked={marcadas.has(a.parcela_id)} onChange={(e) => { const n = new Set(marcadas); if (e.target.checked) n.add(a.parcela_id); else n.delete(a.parcela_id); setMarcadas(n); }} /></td>
                 <td>{a.nome}</td><td>{a.negociacao}/{a.parcela}</td><td>{dataBR(a.vencimento)}</td><td className="num">{brl(a.valor)}</td>
                 <td><small>{ultimo[a.parcela_id] ? `${dataHoraBR(ultimo[a.parcela_id].em)} (${ultimo[a.parcela_id].canal})` : "nunca"}</small></td>

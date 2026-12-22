@@ -68,6 +68,7 @@ function ConvenioForm({ admin }: { admin: boolean }) {
 }
 
 function Usuarios() {
+  const { usuario: usuarioAtual } = useAuth();
   const [lista, setLista] = useState<Usuario[]>([]);
   const [email, setEmail] = useState(""); const [nome, setNome] = useState(""); const [perfil, setPerfil] = useState("operador");
   const [msg, setMsg] = useState("");
@@ -88,6 +89,12 @@ function Usuarios() {
     setMsg("");
     const { error } = await supabase.rpc("recusar_solicitacao", { p_id: p.id });
     if (error) setMsg(erroMsg(error)); else { setMsg("Solicitação recusada."); carregar(); }
+  }
+  async function excluir(u: Usuario) {
+    if (!window.confirm(`Excluir o usuário ${u.nome} (${u.email})? Esta ação apaga o login e não pode ser desfeita.`)) return;
+    setMsg("");
+    const { error } = await supabase.rpc("excluir_usuario", { p_id: u.id });
+    if (error) setMsg(erroMsg(error)); else { setMsg("Usuário excluído."); carregar(); }
   }
   async function alterar(u: Usuario, campos: Partial<Usuario>) {
     const { error } = await supabase.from("usuario").update(campos).eq("id", u.id);
@@ -121,12 +128,13 @@ function Usuarios() {
       </form>
       <div className="card">
         <p><small>Administrador: tudo, inclusive convênio, usuários e log. Operador: cadastra clientes, negociações, boletos, remessas, retornos e notificações. Consulta: só visualiza e emite relatórios.</small></p>
-        <table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Ativo</th></tr></thead>
+        <table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Ativo</th><th /></tr></thead>
           <tbody>{lista.map((u) => (
             <tr key={u.id}><td>{u.nome}</td><td>{u.email}</td>
               <td><select value={u.perfil} onChange={(e) => alterar(u, { perfil: e.target.value as Usuario["perfil"] })}>
                 <option value="admin">Administrador</option><option value="operador">Operador</option><option value="consulta">Consulta</option></select></td>
-              <td><input type="checkbox" checked={u.ativo} onChange={(e) => alterar(u, { ativo: e.target.checked })} /></td></tr>
+              <td><input type="checkbox" checked={u.ativo} onChange={(e) => alterar(u, { ativo: e.target.checked })} /></td>
+              <td>{u.id !== usuarioAtual?.id && <button type="button" className="perigo" onClick={() => excluir(u)}>Excluir</button>}</td></tr>
           ))}</tbody></table>
       </div>
     </>
