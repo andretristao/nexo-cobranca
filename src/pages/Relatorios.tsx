@@ -9,6 +9,15 @@ const TITULOS: Record<Aba, string> = {
 };
 type Linha = Record<string, string | number | null>;
 
+/** Valor legível no CSV (Excel pt-BR): dinheiro com vírgula decimal, datas dd/mm/aaaa e CPF/CNPJ formatado. */
+function valorCSV(v: string | number | null | undefined, tipo: "moeda" | "data" | "doc" | ""): string | number {
+  if (v === null || v === undefined || v === "") return "";
+  if (tipo === "moeda") return Number(v).toFixed(2).replace(".", ",");
+  if (tipo === "data") return dataBR(String(v));
+  if (tipo === "doc") return docFmt(String(v));
+  return v;
+}
+
 export default function Relatorios() {
   const { entidade } = useAuth();
   const [aba, setAba] = useState<Aba>("sintetico");
@@ -55,7 +64,7 @@ export default function Relatorios() {
       <div className="topo nao-imprime">
         <h1>Relatórios</h1>
         <div className="grupo">
-          <button onClick={() => baixarCSV(`${aba}-${hojeISO()}.csv`, linhas.map((l) => Object.fromEntries(cols.map(([k, t]) => [t, l[k]]))))}>Exportar CSV</button>
+          <button onClick={() => baixarCSV(`${aba}-${hojeISO()}.csv`, linhas.map((l) => Object.fromEntries(cols.map(([k, t, tipo]) => [t, valorCSV(l[k], tipo)]))))}>Exportar CSV</button>
           <button className="primario" onClick={() => window.print()}>Imprimir / PDF</button>
         </div>
       </div>
